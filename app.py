@@ -3,6 +3,7 @@ import subprocess
 import sys
 import numpy as np
 import matplotlib.pyplot as plt
+import plotly.graph_objects as go
 import streamlit as st
 from simulator import SHELVES, FORKLIFT_ROW, ACTIONS
 from mujoco_sim import step
@@ -58,6 +59,30 @@ def draw(likely, real, samples):
     st.pyplot(fig, width=450)
     plt.close(fig)
 
+def cube(x, y, half, h, color):
+    return go.Mesh3d(x=[x-half, x+half, x+half, x-half]*2,
+                     y=[y-half, y-half, y+half, y+half]*2,
+                     z=[0]*4 + [h]*4, alphahull=0, color=color)
+
+def draw3d(real, key):
+    def movers(s):
+        return [cube(s[0], s[1], .3, .5, "red"),
+                cube(s[2], FORKLIFT_ROW, .45, .6, "orange")]
+    static = [cube(x, y, .45, .6, "gray") for x, y in SHELVES]
+    n = len(static)
+    fig = go.Figure(data=static + movers(real[0]),
+                    frames=[go.Frame(data=movers(s), traces=[n, n+1]) for s in real])
+    play = dict(label="▶ Play", method="animate",
+                args=[None, {"frame": {"duration": 500, "redraw": True},
+                             "transition": {"duration": 0}}])
+    fig.update_layout(
+        updatemenus=[dict(type="buttons", buttons=[play])],
+        margin=dict(l=0, r=0, t=0, b=0),
+        scene=dict(xaxis=dict(range=[-.5, 7.5]), yaxis=dict(range=[7.5, -.5]),
+                   zaxis=dict(range=[0, 3]), aspectmode="manual",
+                   aspectratio=dict(x=1, y=1, z=.4)))
+    st.plotly_chart(fig, key=key)
+
 demo, results = st.tabs(["Compare plans", "Model accuracy"])
 
 with demo:
@@ -77,6 +102,7 @@ with demo:
             m[1].metric("Average error", f"{error.mean():.2f}")
             m[2].metric("Confidence", f"{sure:.0%}")
             draw(likely, real, samples)
+            draw3d(real, "3d" + name)
             if sys.platform == "win32" and st.button("Watch in 3D", key=name):
                 subprocess.Popen([sys.executable, "mujoco_sim.py", plan,
                                   *map(str, start), str(seed)])
