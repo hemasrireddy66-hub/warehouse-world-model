@@ -121,9 +121,12 @@ with demo:
                 st.error("Use only U, D, L, R and W.")
                 continue
             show(plan, name)
-            if sys.platform == "win32" and st.button("Watch in 3D", key=name):
-                subprocess.Popen([sys.executable, "mujoco_sim.py", plan,
-                                  *map(str, start), str(seed)])
+            if st.button("Watch in 3D", key=name):
+                if sys.platform == "win32":
+                    subprocess.Popen([sys.executable, "mujoco_sim.py", plan,
+                                      *map(str, start), str(seed)])
+                else:
+                    st.info("Press ▶ Play on the 3D chart above to watch the moves.")
 
 with auto:
     st.write("Pick a goal. The AI tries 500 plans using the world model, "
