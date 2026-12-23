@@ -1,13 +1,18 @@
 # Warehouse World Model (Problem Statement 9)
 
 A neural network learns how a small warehouse changes over time, predicts
-the future for a robot's plan, and compares it with the simulator.
+the future for a robot's plan, and compares it with the MuJoCo simulator.
 
 ## Environment
 - 8x8 grid with shelves and one forklift moving along row 3
 - State: robot x, robot y, forklift x, forklift direction
 - Actions: up, down, left, right, wait
 - Each robot move has a 10% chance of slipping (robot stays still)
+
+## Simulator
+Training and test data come from a MuJoCo simulation (mujoco_sim.py).
+simulator.py holds the shared grid settings. The "Watch in 3D" button
+works when the app runs locally on Windows.
 
 ## How to run (Windows)
     python -m venv venv
@@ -27,14 +32,14 @@ the future for a robot's plan, and compares it with the simulator.
   random_state=0, default Adam optimiser
 
 ## Results
-One-step test accuracy: robot 93.9%, forklift 100%.
+One-step test accuracy: robot 93.8%, forklift 100%.
 
 | Steps ahead | Model error (cells) | No-change baseline (cells) |
 |---|---|---|
-| 1 | 0.05 | 0.50 |
-| 5 | 0.34 | 1.49 |
-| 10 | 0.60 | 2.10 |
-| 20 | 1.15 | 2.88 |
+| 1 | 0.06 | 0.51 |
+| 5 | 0.29 | 1.51 |
+| 10 | 0.57 | 2.08 |
+| 20 | 1.02 | 2.96 |
 
 ## Limitations
 - Random slips cannot be predicted
