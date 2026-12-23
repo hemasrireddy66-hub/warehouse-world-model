@@ -1,6 +1,7 @@
 import random
 import numpy as np
-from simulator import step, random_state, ACTIONS
+from simulator import random_state, ACTIONS
+from mujoco_sim import step
 
 def generate(n_traj, length, seed):
     rng = random.Random(seed)  # fixed seed = reproducible data
