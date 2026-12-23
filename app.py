@@ -1,8 +1,11 @@
 import random
+import subprocess
+import sys
 import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
-from simulator import step, SHELVES, FORKLIFT_ROW, ACTIONS
+from simulator import SHELVES, FORKLIFT_ROW, ACTIONS
+from mujoco_sim import step
 from evaluate import predict_batch
 
 st.set_page_config(page_title="Warehouse World Model", page_icon="📦", layout="wide")
@@ -18,7 +21,7 @@ with st.sidebar:
 
 st.title("Warehouse World Model")
 st.write("Test two robot plans and compare what the model predicts "
-         "with what the simulator does.")
+         "with what the MuJoCo simulator does.")
 
 if (rx, ry) in SHELVES or (rx, ry) == (fx, FORKLIFT_ROW):
     st.error("The robot is on a shelf or the forklift. Move it in the sidebar.")
@@ -52,7 +55,7 @@ def draw(likely, real, samples):
     ax.set_yticks(range(8))
     ax.legend(loc="upper center", bbox_to_anchor=(.5, -.07), ncol=4,
               frameon=False, fontsize=8, markerscale=.6)
-    st.pyplot(fig)
+    st.pyplot(fig, width=450)
     plt.close(fig)
 
 demo, results = st.tabs(["Compare plans", "Model accuracy"])
@@ -74,6 +77,9 @@ with demo:
             m[1].metric("Average error", f"{error.mean():.2f}")
             m[2].metric("Confidence", f"{sure:.0%}")
             draw(likely, real, samples)
+            if sys.platform == "win32" and st.button("Watch in 3D", key=name):
+                subprocess.Popen([sys.executable, "mujoco_sim.py", plan,
+                                  *map(str, start), str(seed)])
 
 with results:
     st.image("error_vs_horizon.png", width=650)
