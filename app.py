@@ -40,6 +40,20 @@ def run(plan):
         real.append(step(real[-1], ACTIONS[a], sim_rng))
     return np.array(likely), np.array(real), np.array(samples)
 
+def find_plan(goal, tries=500, length=12):
+    """Try many random plans inside the world model and keep the best one."""
+    rng = np.random.default_rng(0)
+    plans = rng.integers(0, 5, size=(tries, length))
+    states = np.array([start] * tries)
+    dist = []
+    for t in range(length):
+        states = predict_batch(states, plans[:, t].tolist())
+        dist.append(np.abs(states[:, :2] - goal).sum(axis=1))
+    dist = np.array(dist)
+    # first (shortest) step at which a plan gets closest to the goal
+    t, i = np.unravel_index(dist.argmin(), dist.shape)
+    return "".join("UDLRW"[a] for a in plans[i, :t + 1])
+
 def draw(likely, real, samples):
     fig, ax = plt.subplots(figsize=(5, 5))
     ax.axhspan(FORKLIFT_ROW - .5, FORKLIFT_ROW + .5, color="#FFE8C2")
@@ -83,7 +97,19 @@ def draw3d(real, key):
                    aspectratio=dict(x=1, y=1, z=.4)))
     st.plotly_chart(fig, key=key)
 
-demo, results = st.tabs(["Compare plans", "Model accuracy"])
+def show(plan, key):
+    likely, real, samples = run(plan)
+    error = np.abs(likely[1:, :2] - real[1:, :2]).sum(axis=1)
+    sure = (samples[-1][:, :2] == likely[-1, :2]).all(axis=1).mean()
+    m = st.columns(3)
+    m[0].metric("Final error", f"{error[-1]} cells")
+    m[1].metric("Average error", f"{error.mean():.2f}")
+    m[2].metric("Confidence", f"{sure:.0%}")
+    draw(likely, real, samples)
+    draw3d(real, "3d" + key)
+    return likely, real
+
+demo, auto, results = st.tabs(["Compare plans", "AI auto plan", "Model accuracy"])
 
 with demo:
     st.caption("U up, D down, L left, R right, W wait")
@@ -94,18 +120,26 @@ with demo:
             if not plan or not set(plan) <= set("UDLRW"):
                 st.error("Use only U, D, L, R and W.")
                 continue
-            likely, real, samples = run(plan)
-            error = np.abs(likely[1:, :2] - real[1:, :2]).sum(axis=1)
-            sure = (samples[-1][:, :2] == likely[-1, :2]).all(axis=1).mean()
-            m = st.columns(3)
-            m[0].metric("Final error", f"{error[-1]} cells")
-            m[1].metric("Average error", f"{error.mean():.2f}")
-            m[2].metric("Confidence", f"{sure:.0%}")
-            draw(likely, real, samples)
-            draw3d(real, "3d" + name)
+            show(plan, name)
             if sys.platform == "win32" and st.button("Watch in 3D", key=name):
                 subprocess.Popen([sys.executable, "mujoco_sim.py", plan,
                                   *map(str, start), str(seed)])
+
+with auto:
+    st.write("Pick a goal. The AI tries 500 plans using the world model, "
+             "chooses the best one and checks it in MuJoCo.")
+    gx = st.slider("Goal x", 0, 7, 3)
+    gy = st.slider("Goal y", 0, 7, 6)
+    if (gx, gy) in SHELVES:
+        st.error("The goal is on a shelf. Choose another square.")
+    elif st.button("Find best plan"):
+        best = find_plan([gx, gy])
+        st.success(f"AI chose: {best}")
+        likely, real = show(best, "auto")
+        st.write("Predicted distance to goal:",
+                 int(np.abs(likely[-1, :2] - [gx, gy]).sum()), "cells")
+        st.write("Actual distance to goal:",
+                 int(np.abs(real[-1, :2] - [gx, gy]).sum()), "cells")
 
 with results:
     st.image("error_vs_horizon.png", width=650)
